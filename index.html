@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PixelForge — Estúdio de Pixel Art</title>
+<style>
+  :root{
+    --bg:#14101d; --panel:#1e1830; --panel2:#261f3d; --line:#3a2f5e;
+    --text:#f2eefc; --muted:#a99fd0; --accent:#ff5c8a; --accent2:#7c5cff;
+    --green:#3ddc97; --danger:#ff5470;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:"Segoe UI", system-ui, -apple-system, sans-serif;
+    min-height:100vh; padding:14px;
+  }
+  header{
+    display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+    max-width:1180px; margin:0 auto 14px;
+  }
+  #mascot{width:48px; height:48px; image-rendering:pixelated; border-radius:10px;
+    background:#241b3a; border:2px solid var(--line); flex:none;}
+  header h1{font-size:26px; letter-spacing:.5px;}
+  header h1 span{color:var(--accent);}
+  header p{color:var(--muted); font-size:13px; width:100%; margin-top:-6px;}
+  .actions{display:flex; gap:8px; flex-wrap:wrap; margin-left:auto;}
+  button{
+    background:var(--panel2); color:var(--text); border:1px solid var(--line);
+    border-radius:9px; padding:8px 13px; font-size:13px; cursor:pointer;
+    font-family:inherit; transition:filter .12s, transform .05s;
+  }
+  button:hover{filter:brightness(1.25);}
+  button:active{transform:scale(.97);}
+  button.primary{background:linear-gradient(135deg, var(--accent), var(--accent2)); border:none; font-weight:700;}
+  button.ghost{background:transparent;}
+  button.active{background:var(--accent2); border-color:var(--accent2);}
+  button:disabled{opacity:.4; cursor:default;}
+  main{
+    max-width:1180px; margin:0 auto;
+    display:grid; grid-template-columns:190px 1fr 210px; gap:14px; align-items:start;
+  }
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px;}
+  .card h2{font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:10px;}
+  .tools{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+  .tools button{padding:10px 6px; font-size:13px;}
+  .row{display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap;}
+  .row label{font-size:12px; color:var(--muted);}
+  select, input[type="number"]{
+    background:var(--panel2); color:var(--text); border:1px solid var(--line);
+    border-radius:8px; padding:7px 8px; font-family:inherit; font-size:13px;
+  }
+  input[type="range"]{accent-color:var(--accent); width:100%;}
+  input[type="color"]{
+    width:44px; height:36px; border:1px solid var(--line); border-radius:8px;
+    background:var(--panel2); padding:2px; cursor:pointer;
+  }
+  .check{display:flex; align-items:center; gap:6px; font-size:13px; color:var(--text); cursor:pointer;}
+  .check input{accent-color:var(--accent); width:16px; height:16px;}
+  /* Paleta */
+  .palette{display:grid; grid-template-columns:repeat(6, 1fr); gap:6px;}
+  .swatch{
+    aspect-ratio:1; border-radius:7px; cursor:pointer; border:2px solid transparent;
+    position:relative;
+  }
+  .swatch:hover{transform:scale(1.12);}
+  .swatch.active{border-color:#fff; box-shadow:0 0 0 2px var(--accent);}
+  .swatch.transparent{
+    background:
+      linear-gradient(45deg, #888 25%, transparent 25%, transparent 75%, #888 75%),
+      linear-gradient(45deg, #888 25%, #fff 25%, #fff 75%, #888 75%);
+    background-size:8px 8px; background-position:0 0, 4px 4px;
+  }
+  /* Canvas */
+  .stage{display:flex; flex-direction:column; gap:10px;}
+  .canvas-wrap{
+    position:relative; margin:0 auto; border-radius:10px; overflow:hidden;
+    background:
+      linear-gradient(45deg, #2a2144 25%, transparent 25%, transparent 75%, #2a2144 75%),
+      linear-gradient(45deg, #2a2144 25%, #1b1530 25%, #1b1530 75%, #2a2144 75%);
+    background-size:24px 24px; background-position:0 0, 12px 12px;
+    border:2px solid var(--line);
+    touch-action:none;
+  }
+  .canvas-wrap.show-grid::after{
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,.09) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,.09) 1px, transparent 1px);
+    background-size:var(--cell) var(--cell);
+  }
+  .canvas-wrap canvas{position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated;}
+  #onionCanvas{opacity:.35;}
+  #mainCanvas{cursor:crosshair;}
+  #previewCanvas{cursor:default;}
+  .statusbar{
+    display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;
+    font-size:12px; color:var(--muted);
+  }
+  .statusbar b{color:var(--text);}
+  /* Frames */
+  .frames{display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start;}
+  .frame-thumb{
+    width:56px; height:56px; border-radius:8px; border:2px solid var(--line);
+    cursor:pointer; background:#1b1530; image-rendering:pixelated; position:relative;
+  }
+  .frame-thumb.active{border-color:var(--accent); box-shadow:0 0 0 2px var(--accent2);}
+  .frame-thumb .n{
+    position:absolute; left:2px; top:1px; font-size:10px; color:#fff;
+    text-shadow:0 1px 2px #000; pointer-events:none;
+  }
+  .frames .add{
+    width:56px; height:56px; border-radius:8px; border:2px dashed var(--line);
+    background:transparent; font-size:22px; color:var(--muted);
+  }
+  .anim-controls{display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap;}
+  .anim-controls .fps{flex:1; min-width:110px;}
+  .hint{font-size:12px; color:var(--muted); line-height:1.6; margin-top:10px;}
+  .hint kbd{
+    background:var(--panel2); border:1px solid var(--line); border-radius:5px;
+    padding:1px 6px; font-size:11px; color:var(--text); font-family:inherit;
+  }
+  footer{max-width:1180px; margin:16px auto 0; text-align:center; color:var(--muted); font-size:12px;}
+  footer b{color:var(--accent);}
+  @media (max-width:900px){
+    main{grid-template-columns:1fr;}
+    .tools{grid-template-columns:repeat(4, 1fr);}
+    header h1{font-size:22px;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <canvas id="mascot" width="16" height="16" title="Lia"></canvas>
+  <h1>Pixel<span>Forge</span></h1>
+  <div class="actions">
+    <button id="btnNew" class="ghost" title="Limpar tudo e começar do zero">🗑️ Novo</button>
+    <button id="btnExample" class="ghost" title="Carregar a Lia de exemplo">✨ Exemplo: Lia</button>
+    <button id="btnImport" class="ghost" title="Importar uma imagem para editar">📥 Importar</button>
+    <button id="btnExportPng" class="primary" title="Baixar a sprite sheet em PNG">⬇️ Exportar PNG</button>
+    <button id="btnExportJson" title="Baixar o JSON com os dados dos frames">⬇️ Exportar JSON</button>
+    <input type="file" id="fileInput" accept="image/*" hidden>
+  </div>
+  <p>Desenhe pixel art, anime por frames e exporte sua sprite sheet — tudo no navegador, sem instalar nada.</p>
+</header>
+
+<main>
+  <!-- Ferramentas -->
+  <section class="card">
+    <h2>🛠️ Ferramentas</h2>
+    <div class="tools">
+      <button data-tool="pencil" class="active" title="Lápis (B)">✏️ Lápis</button>
+      <button data-tool="eraser" title="Borracha (E)">🧽 Borracha</button>
+      <button data-tool="fill" title="Balde de tinta (G)">🪣 Balde</button>
+      <button data-tool="line" title="Linha (L)">📏 Linha</button>
+      <button data-tool="picker" title="Conta-gotas (I)">💧 Conta-gotas</button>
+      <button id="btnMirror" title="Espelhar o desenho na horizontal">🪞 Espelho</button>
+    </div>
+    <div class="row">
+      <label for="sizeSelect">Grade</label>
+      <select id="sizeSelect">
+        <option value="16">16 × 16</option>
+        <option value="32" selected>32 × 32</option>
+        <option value="64">64 × 64</option>
+      </select>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="chkGrid" checked> Grade</label>
+      <label class="check"><input type="checkbox" id="chkOnion" checked> Onion skin</label>
+    </div>
+    <div class="row">
+      <button id="btnUndo" title="Desfazer (Ctrl+Z)">↩️ Desfazer</button>
+      <button id="btnRedo" title="Refazer (Ctrl+Y)">↪️ Refazer</button>
+    </div>
+    <div class="row">
+      <button id="btnClear" class="ghost" title="Apagar o frame atual">🧹 Limpar frame</button>
+    </div>
+    <p class="hint">
+      <kbd>B</kbd> lápis · <kbd>E</kbd> borracha · <kbd>G</kbd> balde · <kbd>L</kbd> linha ·
+      <kbd>I</kbd> conta-gotas · <kbd>Ctrl+Z</kbd> desfazer · <kbd>Espaço</kbd> animar
+    </p>
+  </section>
+
+  <!-- Canvas -->
+  <section class="card stage">
+    <h2>🎨 Canvas</h2>
+    <div class="canvas-wrap show-grid" id="canvasWrap" style="--cell:15px; width:480px; height:480px;">
+      <canvas id="onionCanvas" width="32" height="32"></canvas>
+      <canvas id="mainCanvas" width="32" height="32"></canvas>
+    </div>
+    <div class="statusbar">
+      <span>Frame <b id="statusFrame">1 / 1</b> · Grade <b id="statusSize">32×32</b></span>
+      <span>Cor <b id="statusColor">#000000</b> · <span id="statusSave">💾 salvo</span></span>
+    </div>
+  </section>
+
+  <!-- Paleta + animação -->
+  <section class="card">
+    <h2>🎨 Paleta</h2>
+    <div class="palette" id="palette"></div>
+    <div class="row">
+      <input type="color" id="customColor" value="#ff5c8a" title="Cor personalizada">
+      <button id="btnAddColor" title="Adicionar a cor personalizada à paleta">+ Adicionar cor</button>
+    </div>
+    <h2 style="margin-top:16px;">🎬 Animação</h2>
+    <div class="frames" id="framesStrip"></div>
+    <div class="anim-controls">
+      <button id="btnPlay" title="Reproduzir animação (Espaço)">▶️ Animar</button>
+      <div class="fps">
+        <label for="fpsRange" style="font-size:12px; color:var(--muted);">Velocidade: <b id="fpsLabel">8 FPS</b></label>
+        <input type="range" id="fpsRange" min="1" max="24" value="8">
+      </div>
+    </div>
+    <div class="row">
+      <button id="btnDupFrame" title="Duplicar o frame atual">📄 Duplicar</button>
+      <button id="btnDelFrame" title="Apagar o frame atual">🗑️ Apagar</button>
+    </div>
+    <p class="hint">Os frames viram a sprite sheet na exportação, um ao lado do outro, na ordem da lista.</p>
+  </section>
+</main>
+
+<footer>Feito com <b>♥</b> no PixelForge — suas artes ficam salvas automaticamente neste navegador.</footer>
+<script>
+"use strict";
+/* ============================== Estado ============================== */
+const LIA_COLORS = {
+  H: "#99293f", // cabelo da Lia
+  S: "#eaa886", // pele
+  E: "#2f6fd0", // olhos azuis
+  B: "#23232b", // vestido
+  W: "#f5f5f5", // meias
+};
+const LIA_MAP = [
+  "....HHHHHHHH....",
+  "...HHHHHHHHHH...",
+  "..HHHHHHHHHHHH..",
+  "..HHSSSSSSSSHH..",
+  "..HSSSSSSSSSSH..",
+  "..HSSESSSSESSH..",
+  "..HSSSSSSSSSSH..",
+  "...SSSSSSSSSS...",
+  "...SSSSSSSSSS...",
+  "....HHHHHHHH....",
+  "...HHHHHHHHHH...",
+  "..HHHHBBBBHHHH..",
+  "..HHHBBBBBBHHH..",
+  "..HHBBBBBBBBHH..",
+  "...BBBBBBBBBB...",
+  "...WW......WW...",
+];
+const DEFAULT_PALETTE = [
+  "#000000", "#ffffff", "#99293f", "#ff5c8a", "#eaa886", "#edd8c3",
+  "#2f6fd0", "#7c5cff", "#3ddc97", "#2e9e5b", "#ffd23f", "#ff9f1c",
+  "#6b4226", "#8d99ae", "#23232b", "#f5f5f5", "#c04a5e", "#815667",
+  "#332137", "#00b4d8", "#90e0ef", "#ff5470", "#b5179e", "#7209b7",
+];
+const SAVE_KEY = "pixelforge_v1";
+const DISPLAY = 480;
+
+let size = 32;
+let frames = [];
+let currentFrame = 0;
+let tool = "pencil";
+let mirror = false;
+let color = "#000000";
+let palette = [...DEFAULT_PALETTE];
+let fps = 8;
+let playing = false;
+let playTimer = null;
+let undoStack = [];
+let redoStack = [];
+let drawing = false;
+let lineStart = null;
+let lastPos = null;
+let saveTimer = null;
+
+const $ = (id) => document.getElementById(id);
+const wrap = $("canvasWrap");
+const mainCanvas = $("mainCanvas");
+const onionCanvas = $("onionCanvas");
+const mainCtx = mainCanvas.getContext("2d");
+const onionCtx = onionCanvas.getContext("2d");
+
+/* ============================== Frames ============================== */
+function newFrame() { return new Array(size * size).fill(null); }
+function idx(x, y) { return y * size + x; }
+function inBounds(x, y) { return x >= 0 && y >= 0 && x < size && y < size; }
+function getPx(frame, x, y) { return inBounds(x, y) ? frame[idx(x, y)] : null; }
+function setPx(frame, x, y, c) {
+  if (!inBounds(x, y)) return;
+  frame[idx(x, y)] = c;
+  if (mirror) frame[idx(size - 1 - x, y)] = c;
+}
+
+/* ============================== Histórico ============================== */
+function pushHistory() {
+  undoStack.push({ frame: currentFrame, pixels: [...frames[currentFrame]] });
+  if (undoStack.length > 60) undoStack.shift();
+  redoStack = [];
+  updateUndoRedo();
+}
+function undo() {
+  if (!undoStack.length) return;
+  const snap = undoStack.pop();
+  redoStack.push({ frame: currentFrame, pixels: [...frames[currentFrame]] });
+  frames[snap.frame] = snap.pixels;
+  currentFrame = snap.frame;
+  renderAll(); scheduleSave(); updateUndoRedo();
+}
+function redo() {
+  if (!redoStack.length) return;
+  const snap = redoStack.pop();
+  undoStack.push({ frame: currentFrame, pixels: [...frames[currentFrame]] });
+  frames[snap.frame] = snap.pixels;
+  currentFrame = snap.frame;
+  renderAll(); scheduleSave(); updateUndoRedo();
+}
+function updateUndoRedo() {
+  $("btnUndo").disabled = !undoStack.length;
+  $("btnRedo").disabled = !redoStack.length;
+}
+
+/* ============================== Render ============================== */
+function drawFrameTo(ctx, frame, alpha = 1) {
+  ctx.clearRect(0, 0, size, size);
+  ctx.globalAlpha = alpha;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const c = frame[idx(x, y)];
+      if (c) { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1); }
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+function renderMain() { drawFrameTo(mainCtx, frames[currentFrame]); }
+function renderOnion() {
+  onionCtx.clearRect(0, 0, size, size);
+  if ($("chkOnion").checked && currentFrame > 0) {
+    drawFrameTo(onionCtx, frames[currentFrame - 1]);
+  }
+}
+function renderThumbs() {
+  const strip = $("framesStrip");
+  strip.innerHTML = "";
+  frames.forEach((fr, i) => {
+    const c = document.createElement("canvas");
+    c.className = "frame-thumb" + (i === currentFrame ? " active" : "");
+    c.width = size; c.height = size;
+    c.title = "Frame " + (i + 1);
+    drawFrameTo(c.getContext("2d"), fr);
+    const n = document.createElement("span");
+    n.className = "n"; n.textContent = i + 1;
+    c.appendChild(n);
+    c.addEventListener("click", () => { currentFrame = i; renderAll(); });
+    strip.appendChild(c);
+  });
+  const add = document.createElement("button");
+  add.className = "add"; add.textContent = "+"; add.title = "Adicionar frame";
+  add.addEventListener("click", addFrame);
+  strip.appendChild(add);
+  $("statusFrame").textContent = (currentFrame + 1) + " / " + frames.length;
+  $("statusSize").textContent = size + "×" + size;
+}
+function renderAll() { renderMain(); renderOnion(); renderThumbs(); }
+function resizeCanvases() {
+  mainCanvas.width = size; mainCanvas.height = size;
+  onionCanvas.width = size; onionCanvas.height = size;
+  wrap.style.setProperty("--cell", (DISPLAY / size) + "px");
+  renderAll();
+}
+
+/* ============================== Paleta ============================== */
+function renderPalette() {
+  const el = $("palette");
+  el.innerHTML = "";
+  const addSwatch = (c, title) => {
+    const d = document.createElement("div");
+    d.className = "swatch" + (c === null ? " transparent" : "") + (c === color ? " active" : "");
+    if (c) d.style.background = c;
+    d.title = title || c || "Transparente";
+    d.addEventListener("click", () => { setColor(c); });
+    el.appendChild(d);
+  };
+  addSwatch(null, "Transparente (apagar)");
+  palette.forEach((c) => addSwatch(c));
+}
+function setColor(c) {
+  color = c;
+  $("statusColor").textContent = c === null ? "transparente" : c;
+  renderPalette();
+}
+
+/* ============================== Ferramentas ============================== */
+function setTool(t) {
+  tool = t;
+  document.querySelectorAll(".tools [data-tool]").forEach((b) =>
+    b.classList.toggle("active", b.dataset.tool === t));
+}
+function canvasPos(e) {
+  const r = mainCanvas.getBoundingClientRect();
+  const x = Math.floor(((e.clientX - r.left) / r.width) * size);
+  const y = Math.floor(((e.clientY - r.top) / r.height) * size);
+  return { x, y };
+}
+function drawLinePixels(x0, y0, x1, y1, c) {
+  const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx - dy, x = x0, y = y0;
+  for (let guard = 0; guard < size * 4; guard++) {
+    setPx(frames[currentFrame], x, y, c);
+    if (x === x1 && y === y1) break;
+    const e2 = 2 * err;
+    if (e2 > -dy) { err -= dy; x += sx; }
+    if (e2 < dx) { err += dx; y += sy; }
+  }
+}
+function floodFill(x, y, c) {
+  const frame = frames[currentFrame];
+  const target = getPx(frame, x, y);
+  if (target === c) return;
+  const stack = [[x, y]];
+  while (stack.length) {
+    const [cx, cy] = stack.pop();
+    if (!inBounds(cx, cy) || getPx(frame, cx, cy) !== target) continue;
+    setPx(frame, cx, cy, c);
+    stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+  }
+}
+function pickColor(x, y) {
+  const c = getPx(frames[currentFrame], x, y);
+  if (c) { setColor(c); $("customColor").value = c; }
+}
+
+mainCanvas.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  mainCanvas.setPointerCapture(e.pointerId);
+  const { x, y } = canvasPos(e);
+  if (!inBounds(x, y)) return;
+  if (tool === "picker") { pickColor(x, y); return; }
+  pushHistory();
+  drawing = true;
+  lastPos = { x, y };
+  if (tool === "pencil" || tool === "eraser") {
+    setPx(frames[currentFrame], x, y, tool === "eraser" ? null : color);
+    renderMain();
+  } else if (tool === "fill") {
+    floodFill(x, y, color);
+    drawing = false;
+    renderAll(); scheduleSave();
+  } else if (tool === "line") {
+    lineStart = { x, y };
+  }
+});
+mainCanvas.addEventListener("pointermove", (e) => {
+  if (!drawing) return;
+  const { x, y } = canvasPos(e);
+  if (!inBounds(x, y)) return;
+  if (tool === "pencil" || tool === "eraser") {
+    drawLinePixels(lastPos.x, lastPos.y, x, y, tool === "eraser" ? null : color);
+    lastPos = { x, y };
+    renderMain();
+  } else if (tool === "line" && lineStart) {
+    renderMain();
+    mainCtx.save();
+    mainCtx.strokeStyle = color || "#000";
+    mainCtx.lineWidth = 1 / size * 2;
+    mainCtx.beginPath();
+    mainCtx.moveTo(lineStart.x + .5, lineStart.y + .5);
+    mainCtx.lineTo(x + .5, y + .5);
+    mainCtx.stroke();
+    mainCtx.restore();
+  }
+});
+mainCanvas.addEventListener("pointerup", (e) => {
+  if (!drawing) return;
+  drawing = false;
+  if (tool === "line" && lineStart) {
+    const { x, y } = canvasPos(e);
+    if (inBounds(x, y)) drawLinePixels(lineStart.x, lineStart.y, x, y, color);
+    lineStart = null;
+  }
+  renderAll(); scheduleSave();
+});
+mainCanvas.addEventListener("pointerleave", () => { if (drawing && tool !== "line") { drawing = false; renderAll(); scheduleSave(); } });
+
+/* ============================== Frames (ações) ============================== */
+function addFrame() {
+  frames.splice(currentFrame + 1, 0, newFrame());
+  currentFrame++;
+  undoStack = []; redoStack = []; updateUndoRedo();
+  renderAll(); scheduleSave();
+}
+function dupFrame() {
+  frames.splice(currentFrame + 1, 0, [...frames[currentFrame]]);
+  currentFrame++;
+  renderAll(); scheduleSave();
+}
+function delFrame() {
+  if (frames.length <= 1) { alert("Precisa de pelo menos 1 frame!"); return; }
+  frames.splice(currentFrame, 1);
+  currentFrame = Math.max(0, currentFrame - 1);
+  renderAll(); scheduleSave();
+}
+
+/* ============================== Animação ============================== */
+function togglePlay() {
+  playing = !playing;
+  $("btnPlay").textContent = playing ? "⏸️ Parar" : "▶️ Animar";
+  if (playing) {
+    playTimer = setInterval(() => {
+      currentFrame = (currentFrame + 1) % frames.length;
+      renderAll();
+    }, 1000 / fps);
+  } else {
+    clearInterval(playTimer);
+  }
+}
+
+/* ============================== Exportar / Importar ============================== */
+function downloadBlob(blob, filename) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function sheetCanvas() {
+  const c = document.createElement("canvas");
+  c.width = size * frames.length;
+  c.height = size;
+  const ctx = c.getContext("2d");
+  frames.forEach((fr, i) => {
+    const tmp = document.createElement("canvas");
+    tmp.width = size; tmp.height = size;
+    drawFrameTo(tmp.getContext("2d"), fr);
+    ctx.drawImage(tmp, i * size, 0);
+  });
+  return c;
+}
+function exportPng() {
+  sheetCanvas().toBlob((blob) => {
+    if (blob) downloadBlob(blob, "pixelforge-spritesheet.png");
+  }, "image/png");
+}
+function exportJson() {
+  const data = {
+    name: "pixelforge-spritesheet",
+    frameWidth: size, frameHeight: size, fps,
+    frames: frames.length,
+    layout: "horizontal",
+    framesMeta: frames.map((_, i) => ({ index: i, x: i * size, y: 0, w: size, h: size })),
+  };
+  downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), "pixelforge-spritesheet.json");
+}
+function importImage(file) {
+  const img = new Image();
+  img.onload = () => {
+    pushHistory();
+    const tmp = document.createElement("canvas");
+    tmp.width = size; tmp.height = size;
+    const ctx = tmp.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 0, 0, size, size);
+    const data = ctx.getImageData(0, 0, size, size).data;
+    const fr = frames[currentFrame];
+    for (let i = 0; i < size * size; i++) {
+      const a = data[i * 4 + 3];
+      fr[i] = a > 128
+        ? "#" + [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]].map((v) => v.toString(16).padStart(2, "0")).join("")
+        : null;
+    }
+    URL.revokeObjectURL(img.src);
+    renderAll(); scheduleSave();
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+/* ============================== Exemplo: Lia ============================== */
+function loadLiaExample() {
+  const target = 16;
+  if (size !== target) { size = target; $("sizeSelect").value = "16"; resizeCanvases(); }
+  pushHistory();
+  const fr = newFrame();
+  LIA_MAP.forEach((row, y) => {
+    [...row].forEach((ch, x) => {
+      if (LIA_COLORS[ch]) fr[idx(x, y)] = LIA_COLORS[ch];
+    });
+  });
+  frames[currentFrame] = fr;
+  renderAll(); scheduleSave();
+}
+function drawMascot() {
+  const c = $("mascot");
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, 16, 16);
+  LIA_MAP.forEach((row, y) => {
+    [...row].forEach((ch, x) => {
+      if (LIA_COLORS[ch]) { ctx.fillStyle = LIA_COLORS[ch]; ctx.fillRect(x, y, 1, 1); }
+    });
+  });
+}
+
+/* ============================== Salvar / Carregar ============================== */
+function save() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      size, frames, currentFrame, fps, palette,
+      color, tool, mirror,
+    }));
+    $("statusSave").textContent = "💾 salvo";
+  } catch (_) { $("statusSave").textContent = "⚠️ não foi possível salvar"; }
+}
+function scheduleSave() {
+  $("statusSave").textContent = "💾 salvando…";
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 400);
+}
+function loadSaved() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const d = JSON.parse(raw);
+    if (!d.frames || !d.frames.length) return false;
+    size = d.size || 32;
+    frames = d.frames;
+    currentFrame = Math.min(d.currentFrame || 0, frames.length - 1);
+    fps = d.fps || 8;
+    palette = d.palette || palette;
+    if (d.color !== undefined) color = d.color;
+    if (d.tool) setTool(d.tool);
+    mirror = !!d.mirror;
+    $("btnMirror").classList.toggle("active", mirror);
+    $("sizeSelect").value = String(size);
+    $("fpsRange").value = fps;
+    $("fpsLabel").textContent = fps + " FPS";
+    resizeCanvases();
+    setColor(color);
+    return true;
+  } catch (_) { return false; }
+}
+
+/* ============================== Eventos ============================== */
+document.querySelectorAll(".tools [data-tool]").forEach((b) =>
+  b.addEventListener("click", () => setTool(b.dataset.tool)));
+$("btnMirror").addEventListener("click", () => {
+  mirror = !mirror;
+  $("btnMirror").classList.toggle("active", mirror);
+  scheduleSave();
+});
+$("sizeSelect").addEventListener("change", (e) => {
+  if (!confirm("Trocar a grade apaga o desenho atual. Continuar?")) {
+    e.target.value = String(size);
+    return;
+  }
+  pushHistory();
+  size = parseInt(e.target.value, 10);
+  frames = [newFrame()];
+  currentFrame = 0;
+  undoStack = []; redoStack = []; updateUndoRedo();
+  resizeCanvases(); scheduleSave();
+});
+$("chkGrid").addEventListener("change", (e) =>
+  wrap.classList.toggle("show-grid", e.target.checked));
+$("chkOnion").addEventListener("change", renderOnion);
+$("btnUndo").addEventListener("click", undo);
+$("btnRedo").addEventListener("click", redo);
+$("btnClear").addEventListener("click", () => {
+  pushHistory();
+  frames[currentFrame] = newFrame();
+  renderAll(); scheduleSave();
+});
+$("btnNew").addEventListener("click", () => {
+  if (!confirm("Apagar tudo e começar um desenho novo?")) return;
+  frames = [newFrame()];
+  currentFrame = 0;
+  undoStack = []; redoStack = []; updateUndoRedo();
+  renderAll(); scheduleSave();
+});
+$("btnExample").addEventListener("click", loadLiaExample);
+$("btnPlay").addEventListener("click", togglePlay);
+$("fpsRange").addEventListener("input", (e) => {
+  fps = parseInt(e.target.value, 10);
+  $("fpsLabel").textContent = fps + " FPS";
+  if (playing) { clearInterval(playTimer); playTimer = setInterval(() => { currentFrame = (currentFrame + 1) % frames.length; renderAll(); }, 1000 / fps); }
+  scheduleSave();
+});
+$("btnDupFrame").addEventListener("click", dupFrame);
+$("btnDelFrame").addEventListener("click", delFrame);
+$("btnExportPng").addEventListener("click", exportPng);
+$("btnExportJson").addEventListener("click", exportJson);
+$("btnImport").addEventListener("click", () => $("fileInput").click());
+$("fileInput").addEventListener("change", (e) => {
+  const f = e.target.files[0];
+  if (f) importImage(f);
+  e.target.value = "";
+});
+$("customColor").addEventListener("input", (e) => setColor(e.target.value));
+$("btnAddColor").addEventListener("click", () => {
+  const c = $("customColor").value;
+  if (!palette.includes(c)) { palette.push(c); renderPalette(); scheduleSave(); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input, select, textarea")) return;
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey || e.metaKey) {
+    if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+    else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); }
+    return;
+  }
+  if (k === "b") setTool("pencil");
+  else if (k === "e") setTool("eraser");
+  else if (k === "g") setTool("fill");
+  else if (k === "l") setTool("line");
+  else if (k === "i") setTool("picker");
+  else if (k === " ") { e.preventDefault(); togglePlay(); }
+});
+
+/* ============================== Init ============================== */
+drawMascot();
+frames = [newFrame()];
+if (!loadSaved()) {
+  resizeCanvases();
+  setColor("#000000");
+  loadLiaExample();
+}
+renderPalette();
+updateUndoRedo();
+</script>
+</body>
+</html>
